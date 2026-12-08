@@ -10,7 +10,13 @@
 
 ## 介紹
 
-在「稍後觀看」頁面右下角加一個匯出面板，把影片分批複製到新的或現有的播放清單，需要的話複製完再從稍後觀看移除。用你目前登入的身分執行，不需要 OAuth，也不經過 YouTube Data API，所以沒有它的每日配額。
+稍後觀看清單很長，想批次搬進播放清單，又不想為此申請 API 金鑰。這個 Tampermonkey 腳本在「稍後觀看」頁面右下角加一個匯出面板，把影片分批複製到新的或現有的播放清單，需要的話複製完再從稍後觀看移除。下面依痛點列出做法；腳本是單一檔案 `yt-watch-later-exporter.user.js`，括號裡是對應的函式。
+
+- **不想申請金鑰** — 用目前登入的身分，呼叫 YouTube 網頁自己用的內部端點（InnerTube，`innertube`），不需要 OAuth，也不經過 YouTube Data API，所以沒有它的每日配額。驗證用的 `SAPISIDHASH` 由 `SAPISID` cookie 在瀏覽器內用 `crypto.subtle` 現算 SHA-1，不會外傳（`buildAuthHeader`）；`@grant none`，只用標準 userscript 標頭。
+- **清單很長，一頁讀不完** — 用 `browse` 端點加 continuation token 逐頁讀完整份稍後觀看（`fetchListItems`）。
+- **一次加太多** — 分批呼叫 `browse/edit_playlist`（`ACTION_ADD_VIDEO`），預設每批 20、上限 50，批次間隔預設 600 毫秒；失敗變多就調小批次、調大間隔；已刪除或私人的影片會加入失敗，結束時一併列出（`editPlaylist`）。
+- **重複執行、順序顛倒** — 預設略過目標清單已有的影片並告訴你略過幾部；稍後觀看預設新的在前，勾選可反轉成最舊的先加。
+- **怕誤清來源、怕誤開隱私** — 「加入後從稍後觀看移除」預設不勾（用 `ACTION_REMOVE_VIDEO_BY_VIDEO_ID`，會真的移除）；新清單預設私人；按「停止」會等目前這批做完才停；面板只在稍後觀看頁面出現（`isWatchLater`）；設定記在 `localStorage`。
 
 ## What's New
 
