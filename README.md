@@ -2,7 +2,7 @@
 
 ### 在播放清單上按一顆按鈕，把影片複製或搬到另一個清單，不用申請 API 金鑰
 
-[![version](https://img.shields.io/badge/version-2.0.0-2ea44f)](#whats-new) [![userscript](https://img.shields.io/badge/userscript-Tampermonkey-00485b)](#安裝) [![browser](https://img.shields.io/badge/browser-Chrome-4285f4)](#安裝)
+[![version](https://img.shields.io/badge/version-2.1.0-2ea44f)](#whats-new) [![userscript](https://img.shields.io/badge/userscript-Tampermonkey-00485b)](#安裝) [![browser](https://img.shields.io/badge/browser-Chrome-4285f4)](#安裝)
 
 **[What's New](#whats-new)** · **[系統需求](#系統需求)** · **[安裝](#安裝)** · **[運作方式](#運作方式)** · **[實測結果](#實測結果)** · **[已知限制](#已知限制)**
 
@@ -15,11 +15,15 @@
 - **只想快點搬出去** — 選單裡「複製到新清單」按一下就完成，原本的清單不動（`TASKS.copy`）。
 - **想放進現有清單** — 直接從你的播放清單清單中挑，或貼網址（`myPlaylists`、`pickTarget`）。
 - **想搬移但怕刪錯** — 「一鍵搬移」是複製 → 重新讀目標清單核對 → **停下來問你** → 才移除；查不到的影片留在原處（`confirmInTarget`、`removeFromSource`）。也可以先複製，之後再按「刪除已複製的」。
-- **只要其中一部分** — 「篩選與進階」可填：前幾部、最近幾天／月／年內發布、長度幾秒以內、只要 Shorts、反轉順序；先按「預覽幾部」確認數量（`applyFilters`）。
+- **只要其中一部分** — 「篩選與進階」可填：前幾部、最近幾天／月／年內發布、長度幾秒以內、看過幾 % 以下或以上、只要 Shorts、反轉順序；先按「預覽幾部」確認數量（`applyFilters`）。
 - **清單很長** — 逐頁讀完；整個清單都是 Shorts 時 YouTube 換一種版面，改走播放頁清單的端點（`readList`、`readPanel`）。
 - **寫入失敗** — 衝突自動重試、整批失敗就對半拆找出問題影片、被限流或清單已滿就停下（`writeInBatches`）。
 
 ## What's New
+
+### v2.1.0 · 2026-12-11 — 依觀看進度篩選
+
+- 填「看過 __% 以下」或「以上」，比例自己決定。例如 20 以下是超過八成沒看，80 以上是差不多看完，0 以下是進度 0%（沒看過，或只點開一下）。
 
 ### v2.0.0 · 2026-12-11 — 任何播放清單都能匯出
 
@@ -81,7 +85,8 @@
 - 用的是 YouTube 網頁自己的內部端點（非公開介面），YouTube 改版時可能整批失效。
 - 單一播放清單上限 5,000 部。已刪除或私人的影片讀不到，不會被複製。
 - YouTube 不提供「加入清單的時間」，「最近 N」用的是發布時間，精度只到「幾年前、幾個月前」。
-- Shorts 清單拿不到發布時間，不能用時間篩選。
+- Shorts 清單拿不到發布時間，不能用時間篩選；觀看進度也可能讀不到。
+- 觀看進度看的是縮圖上的紅色進度條（上次停的位置，拖到結尾也算看完）。沒有進度條算 0%，觀看紀錄關閉或清除過的影片會被當成沒看過。
 - 「只要 Shorts」用的是 YouTube 的分頁籤，大清單或剛變動時可能漏掉一些。
 - 匯出中不要關掉分頁，腳本在頁面裡執行。
 - 幾千部的清單頁本身很重，YouTube 有時整頁停頓。

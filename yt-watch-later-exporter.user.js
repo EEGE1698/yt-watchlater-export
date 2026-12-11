@@ -2,8 +2,8 @@
 // @name         YouTube 播放清單匯出器
 // @name:en      YouTube Playlist Exporter
 // @namespace    local.ytwl.exporter
-// @version      2.0.0
-// @description  在播放清單旁加一顆「匯出」按鈕：複製或搬移到新的或現有的清單，可依筆數、發布時間、長度、Shorts 篩選。
+// @version      2.1.0
+// @description  在播放清單旁加一顆「匯出」按鈕：複製或搬移到新的或現有的清單，可依筆數、發布時間、長度、觀看進度、Shorts 篩選。
 // @match        https://www.youtube.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=youtube.com
 // @run-at       document-idle
@@ -82,6 +82,11 @@
   const textOf = (t) => t?.simpleText || t?.content || (t?.runs || []).map((r) => r.text).join('') || '';
   const clockToSeconds = (s) => (/^\d+(:\d+)+$/.test(s) ? s.split(':').reduce((a, n) => a * 60 + Number(n), 0) : null);
 
+  // 縮圖上紅色進度條的百分比；沒有進度條算 0（沒看過，或觀看紀錄是關的）
+  const watchedOf = (v) =>
+    v.thumbnailOverlays?.find((o) => o.thumbnailOverlayResumePlaybackRenderer)
+      ?.thumbnailOverlayResumePlaybackRenderer.percentDurationWatched || 0;
+
   // 一般清單是 playlistVideoRenderer；整個清單都是 Shorts 時，YouTube 換成 shortsLockupViewModel。
   function videoOf(node) {
     const v = node.playlistVideoRenderer;
@@ -91,13 +96,14 @@
         title: textOf(v.title) || v.videoId,
         seconds: Number(v.lengthSeconds) || null,
         age: v.videoInfo?.runs?.slice(-1)[0]?.text || '',
+        watched: watchedOf(v),
         playable: v.isPlayable !== false,
         short: false,
       };
     }
     const s = node.shortsLockupViewModel;
     const id = s?.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId;
-    return id ? { id, title: textOf(s.overlayMetadata?.primaryText) || id, seconds: null, age: '', playable: true, short: true } : null;
+    return id ? { id, title: textOf(s.overlayMetadata?.primaryText) || id, seconds: null, age: '', watched: 0, playable: true, short: true } : null;
   }
 
   function nextToken(node) {
@@ -150,6 +156,7 @@
           title: textOf(v.title) || v.videoId,
           seconds: clockToSeconds(textOf(v.lengthText)),
           age: '',
+          watched: watchedOf(v),
           playable: !v.unplayableText,
           short: false,
         });
@@ -243,6 +250,10 @@
     const seen = new Set();
     let out = items.filter((v) => v.playable && !seen.has(v.id) && seen.add(v.id));
     if (shorts) out = out.filter((v) => shorts.has(v.id));
+    if (f.watched) {
+      const { percent, atLeast } = f.watched;
+      out = out.filter((v) => (atLeast ? v.watched >= percent : v.watched <= percent));
+    }
     if (f.maxSeconds) out = out.filter((v) => v.seconds !== null && v.seconds <= f.maxSeconds);
     if (f.withinDays) {
       if (items.length && items.every((v) => !v.age)) throw new Error('這個清單拿不到發布時間（常見於 Shorts 清單），無法用時間篩選');
@@ -565,7 +576,7 @@
       item('複製到現有清單…', '從你的播放清單挑一個', () => pickTarget(source)),
       moveSlot,
       h('hr'),
-      item('篩選與進階…', '筆數、發布時間、長度、Shorts', () => openForm(source)),
+      item('篩選與進階…', '筆數、時間、長度、觀看進度', () => openForm(source)),
     );
     canRemove(id).then((ok) => {
       if (!ok || pop !== menu) return;
@@ -611,6 +622,9 @@
     const age = number('不限');
     const unit = h('select', {}, option('30', '個月'), option('365', '年'), option('1', '天'));
     const seconds = number('不限');
+    const watched = number('不限');
+    watched.max = '100';
+    const watchedSide = h('select', {}, option('max', '以下'), option('min', '以上'));
     const [shorts, shortsRow] = check('只要 Shorts（大清單可能漏掉一些）');
     const [reverse, reverseRow] = check('反轉順序');
     const [skip, skipRow] = check('略過目標已有的', p.skipDupes);
@@ -628,6 +642,9 @@
       limit: Number(limit.value) || 0,
       withinDays: (Number(age.value) || 0) * Number(unit.value),
       maxSeconds: Number(seconds.value) || 0,
+      // 填 0 是有意義的（只要完全沒看過的），所以用「空白」代表不限
+      watched: watched.value === '' ? null
+        : { percent: Math.min(100, Math.max(0, Number(watched.value))), atLeast: watchedSide.value === 'min' },
       shortsOnly: shorts.checked,
       reverse: reverse.checked,
     });
@@ -660,6 +677,7 @@
         h('label', { class: 'line' }, '前', limit, '部（照目前排序）'),
         h('label', { class: 'line' }, '最近', age, unit, '內發布的'),
         h('label', { class: 'line' }, '長度', seconds, '秒以內'),
+        h('label', { class: 'line' }, '看過', watched, '%', watchedSide),
         shortsRow, reverseRow,
         h('div', {}, '放到'), target, name,
         h('details', { on: { toggle: placePop } },
